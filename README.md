@@ -1,66 +1,123 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Gadget Guru API
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+REST API backend for Gadget Guru, an app that helps electronics students and hobbyists identify integrated circuits: search by part number, read the chip's datasheet details, and find nearby shops that stock it.
 
-## About Laravel
+This is the backend of my graduation project for the B.Sc. in Electronics and Communication Engineering at Mansoura University (2025). The client app is not part of this repository; what is here is the API and the admin panel.
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+## Stack
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+- PHP 8.2, Laravel 11
+- Laravel Sanctum for API tokens
+- Filament v4 for the admin panel
+- Laravel Socialite (Google, Facebook, GitHub)
+- MySQL 8 (the repository also ships a DDEV config, which runs MariaDB 10.11 behind nginx)
+- Vite and Tailwind CSS
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+## Features
 
-## Learning Laravel
+### Accounts
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+- Login, registration with email verification, and logout
+- OTP flow for forgotten passwords (`POST /api/forget-password`, then `POST /api/verify-otp`)
+- Social login through Google, Facebook or GitHub
+- Protected routes run behind `auth:sanctum`
 
-You may also try the [Laravel Bootcamp](https://bootcamp.laravel.com), where you will be guided through building a modern Laravel application from scratch.
+### IC catalog
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+- Search by name, common name or slug
+- Search by a part code pulled out of a longer text (for example text read off a photo of the chip), and a regex match against stored names
+- Image upload: the photo goes to a separate Python OCR service ([python-ocr](https://github.com/MGhait/python-ocr), a Flask app using EasyOCR) that returns the text it reads, including the part code; the API then matches that code against the catalog
+- Popular ICs, a view counter and likes
+- Saved ICs per user (many-to-many through `ic_user`)
+- Per IC details: description, chip image, logic diagram, features, packages, electrical parameters, truth table and a video URL
 
-## Laravel Sponsors
+### Stores
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+- Nearby stores by latitude, longitude and radius, using a haversine distance in SQL
+- Stores that stock a given IC
+- Inventory rows per store and IC
 
-### Premium Partners
+### Other
 
-- **[Vehikl](https://vehikl.com/)**
-- **[Tighten Co.](https://tighten.co)**
-- **[WebReinvent](https://webreinvent.com/)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel/)**
-- **[Cyber-Duck](https://cyber-duck.co.uk)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Jump24](https://jump24.co.uk)**
-- **[Redberry](https://redberry.international/laravel/)**
-- **[Active Logic](https://activelogic.com)**
-- **[byte5](https://byte5.de)**
-- **[OP.GG](https://op.gg)**
+- File and image upload endpoints
+- Contact message endpoint
+- App settings endpoint (about, why us, goal, vision, footer)
+- Static policy and data deletion pages
 
-## Contributing
+## Data model
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+- `IC`: name, common name, slug, manufacturer, view count, likes, video URL, main image, logic diagram
+- `ICDetails`: description per IC, plus chip image and logic diagram references
+- `Feature`: one feature per row, per IC details
+- `Package`: package name, number and size
+- `Parameter`: technology family, min and max voltage, channels, inputs per channel, min and max temperature
+- `TruthTable`: input and output rows per IC
+- `Store`: name and coordinates; `ICStore` is the inventory row and the pivot between IC and Store
+- `Image`, `File`: uploaded media
+- `User`: saved ICs, location, phone, OTP fields, social provider
+- `Admin`: Filament panel user
+- `Message`: contact form; `Setting`: app-wide text blocks
 
-## Code of Conduct
+## Main endpoints
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+Auth
 
-## Security Vulnerabilities
+- `POST /api/login`, `POST /api/register`, `GET /api/verify`, `POST /api/sendEmail`, `POST /api/reset-password`, `POST /api/logout`
+- `POST /api/forget-password`, `POST /api/verify-otp`
+- `GET /api/{provider}/login`, `GET /api/{provider}/redirect`
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+Catalog
 
-## License
+- `GET /api/ic`, `GET /api/ic/popular`, `GET /api/ic/show`
+- `POST /api/ic/search`, `POST /api/ic/searchic`, `POST /api/ic/searchforic`
+- `POST /api/ic/store`, `POST /api/ic/imagestore`, `POST /api/ic/description`, `POST /api/ic/truthTable`
+- `POST /api/ic/save`, `GET /api/ic/saved`, `POST /api/ic/remove`
+- `POST /api/ic/details/store-details`, `POST /api/ic/details/store-parameters`, `POST /api/ic/details/store-packages`, `POST /api/ic/details/store-features`, `GET /api/ic/details`
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+Stores
+
+- `GET /api/stores`, `POST /api/stores/nearby`, `POST /api/stores/nearat/{distance}`, `POST /api/stores/find/{ic}`
+
+Other
+
+- `POST /api/file/upload`, `POST /api/message`, `GET /api/settings`, `GET /api/profile`, `POST /api/profile`
+
+## Admin panel
+
+Filament panel at `/admin`, with resources for ICs (features, packages and parameters as relation managers) and stores (inventory and ICs as relation managers), widgets for totals, top viewed ICs and ICs per store, and a map page for user locations.
+
+## Running it locally
+
+Requires PHP 8.2, Composer, Node and a MySQL database.
+
+```bash
+composer install
+cp .env.example .env
+php artisan key:generate
+npm install
+npm run build
+php artisan migrate --seed
+php artisan serve
+```
+
+Then point Laravel at your database in `.env`:
+
+```bash
+DB_CONNECTION=mysql
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_DATABASE=your_database
+DB_USERNAME=your_username
+DB_PASSWORD=your_password
+```
+
+The API is then at `http://127.0.0.1:8000/api` and the admin panel at `/admin`. If you prefer containers, the repository also ships a DDEV config in `.ddev`.
+
+## Known limitations
+
+- `POST /api/imageUpload` depends on the separate [python-ocr](https://github.com/MGhait/python-ocr) service, and the Laravel controller that calls it is not committed in this repository, so that route does not run from this repo alone.
+
+## Future work
+
+- Feature tests for the API: auth, IC search and the store endpoints are untested, and the suite is still Laravel's defaults.
+- Return a clear error when the OCR service is unavailable instead of a generic failure.
